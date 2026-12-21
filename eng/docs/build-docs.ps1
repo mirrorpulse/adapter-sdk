@@ -92,6 +92,16 @@ try {
   items:
     - name: Getting started
       href: articles/getting-started.md
+    - name: 简体中文
+      href: articles/zh-CN/getting-started.md
+    - name: العربية
+      href: articles/ar-SA/getting-started.md
+    - name: Français
+      href: articles/fr-FR/getting-started.md
+    - name: Русский
+      href: articles/ru-RU/getting-started.md
+    - name: Español
+      href: articles/es-ES/getting-started.md
     - name: Package configuration
       href: articles/package-configuration.md
     - name: Implement a Worker

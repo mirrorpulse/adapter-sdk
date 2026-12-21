@@ -1,5 +1,7 @@
 # Getting started
 
+[简体中文](zh-CN/getting-started.md) · [العربية](ar-SA/getting-started.md) · [Français](fr-FR/getting-started.md) · [Русский](ru-RU/getting-started.md) · [Español](es-ES/getting-started.md)
+
 Build the template first so you have a known working package. Then replace its
 in-memory backend one operation at a time and try the resulting Worker in
 MirrorPulse.
@@ -57,8 +59,9 @@ happens after the connection or Worker stops. Follow
 ## 4. Try a signed package in MirrorPulse
 
 1. Build the package again and install it using **Adapter management**, or run
-   `MirrorPulse adapter install C:/path/to/your-adapter.mpadapter` from an edition
-   that trusts your test signer.
+   `mp adapter install --package 'C:\path\to\your-adapter.mpadapter'` from a
+   standard edition that trusts your test signer. Use your edition's CLI alias
+   when building a custom edition.
 2. Create a deployment for the installed version. Enter the required form
    values, save them, then enable the deployment if it is disabled.
 3. Verify that the Host starts the Worker and the root shows only the
