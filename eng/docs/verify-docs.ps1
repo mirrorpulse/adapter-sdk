@@ -31,6 +31,21 @@ foreach ($requiredFile in $requiredFiles) {
     }
 }
 
+foreach ($locale in 'ar-SA','es-ES','fr-FR','ru-RU','zh-CN') {
+    $guidePath = Join-Path $resolvedRoot "articles/$locale/getting-started.html"
+    $guide = Get-Content -LiteralPath $guidePath -Raw
+    $direction = if ($locale -ceq 'ar-SA') { 'rtl' } else { 'ltr' }
+    if (!$guide.Contains('<html lang="' + $locale + '">', [StringComparison]::Ordinal) -or
+        !$guide.Contains('<article dir="' + $direction + '"', [StringComparison]::Ordinal) -or
+        !$guide.Contains('AdapterHandshake.ValidateReady', [StringComparison]::Ordinal) -or
+        !$guide.Contains('pwsh ./eng/verify.ps1', [StringComparison]::Ordinal)) {
+        throw "Documentation is missing the localized Worker tutorial or article direction for $locale."
+    }
+    if ($direction -ceq 'rtl' -and !$guide.Contains('<pre dir="ltr">', [StringComparison]::Ordinal)) {
+        throw 'Arabic documentation must preserve left-to-right command examples.'
+    }
+}
+
 $tocHtml = Get-Content -LiteralPath (Join-Path $resolvedRoot 'toc.html') -Raw
 foreach ($navigationMarker in @('title="Overview"', '>Guides</a>', '>API reference</a>',
     'articles/implementing-a-worker.html', 'articles/test-and-publish.html')) {

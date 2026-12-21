@@ -43,3 +43,19 @@ Empieza por listar directorios, consultar metadatos y leer un intervalo limitado
 4. Si se admite la escritura, edita un archivo de prueba y comprueba el cambio en el origen. Detén y vuelve a abrir el host, y comprueba la configuración y el ámbito de la raíz.
 
 Antes de publicar, sigue [Probar y publicar un adaptador](../test-and-publish.md) para verificar el paquete firmado real en ambas arquitecturas de Windows. Los nombres de la API y los campos de máquina se mantienen en inglés.
+
+## Comprueba la sesión del Worker
+
+Al arrancar, lee los argumentos con `AdapterWorkerProcessArguments`, conéctate mediante `AdapterNamedPipeClient` y limita `AdapterControlChannel` a la instancia y la sesión actuales. Envía Hello y conserva el identificador de la solicitud. Al recibir el Ready correspondiente, ejecuta `AdapterHandshake.ValidateReady` antes de seleccionar el protocolo. Usa solo las capacidades acordadas. Lee la raíz y la configuración autorizadas y envía Connected cuando la conexión esté lista. No conectes al almacenamiento si la raíz está desactivada.
+
+Usa un único lector de tramas y escribe las tramas completas en orden. Mientras se carga un archivo, sigue aceptando la orden de cancelación correspondiente. Al terminar, cierra los flujos y libera los recursos temporales. Evita incluir credenciales o errores originales del servidor en respuestas y registros habituales.
+
+## Prueba y publicación
+
+Ejecuta la comprobación siguiente en el repositorio creado desde la plantilla. Crea dos despliegues con un origen de prueba y verifica el aislamiento de la configuración y del estado. Prueba la paginación y la lectura por rangos. El Worker debe rechazar revisiones antiguas, raíces incorrectas y cursores no válidos. Si admite escritura, prueba una carga interrumpida y una respuesta perdida. Comprueba el ID original y la liberación de recursos al cancelar. Indica de forma explícita si no puedes confirmar el resultado.
+
+```powershell
+pwsh ./eng/verify.ps1
+```
+
+El paquete declara una raíz e incluye los Workers de `win-x64` y `win-arm64`, los recursos locales y los avisos obligatorios. Usa el firmante y la política de confianza previstos para verificar el mismo paquete firmado en ambas arquitecturas. Registra el commit de origen, el SHA-256 del paquete y el resultado observado. Mantén las claves de raíz y campos y los identificadores publicados. Si cambian los archivos del paquete, publica una versión nueva.

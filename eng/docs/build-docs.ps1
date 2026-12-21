@@ -153,6 +153,15 @@ try {
         # Load it from every generated page so breadcrumb repairs apply to
         # pages at the root and at arbitrary nested paths alike.
         $relativeDirectory = [System.IO.Path]::GetRelativePath($outputRoot, $htmlFile.DirectoryName).Replace('\', '/')
+        if ($relativeDirectory -cmatch '^articles/(ar-SA|es-ES|fr-FR|ru-RU|zh-CN)$' -and $htmlFile.Name -ceq 'getting-started.html') {
+            $locale = $Matches[1]
+            $direction = if ($locale -ceq 'ar-SA') { 'rtl' } else { 'ltr' }
+            $rewritten = $rewritten.Replace('<html>', ('<html lang="' + $locale + '">'))
+            $rewritten = $rewritten.Replace('<article data-uid=', ('<article dir="' + $direction + '" data-uid='))
+            if ($direction -ceq 'rtl') {
+                $rewritten = $rewritten -creplace '<(code|pre)(?=\s|>)', '<$1 dir="ltr"'
+            }
+        }
         $depth = if ($relativeDirectory -eq '.') { 0 } else { ($relativeDirectory -split '/').Count }
         $publicPrefix = if ($depth -eq 0) { './' } else { ('../' * $depth) }
         $customScript = '      <script type="module" src="' + $publicPrefix + 'public/main.js"></script>'
