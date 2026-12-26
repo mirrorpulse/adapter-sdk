@@ -6,6 +6,8 @@ of the settings MirrorPulse should collect. The **Adapter SDK** provides the
 public .NET contract and conformance tools. The **Adapter template** is the
 starting repository for a new implementation.
 
+[简体中文](docs/zh-CN/getting-started.md) · [العربية](docs/ar-SA/getting-started.md) · [Français](docs/fr-FR/getting-started.md) · [Русский](docs/ru-RU/getting-started.md) · [Español](docs/es-ES/getting-started.md)
+
 | Start here | Use it to |
 | --- | --- |
 | [Adapter template](https://github.com/mirrorpulse/adapter-template) | Build a runnable example, then replace the sample storage implementation. |
