@@ -40,6 +40,30 @@ each with its own settings, credential references and Worker session. The Host
 owns the Windows sync root, configuration persistence and credentials. The
 Worker translates between the selected protocol and its storage backend.
 
+## Exercise a complete read/write backend
+
+Use a short checkout on Windows 11 x64 or ARM64. Install Git, PowerShell 7,
+GitHub CLI and the exact SDK in the template. Run this once in an empty location.
+
+```powershell
+git clone -b develop https://github.com/mirrorpulse/adapter-template.git C:\Worker
+Set-Location C:\Worker
+pwsh ./eng/verify.ps1
+pwsh ./Build-Adapter.ps1 -Version 1.0.0-preview.1
+```
+
+Follow [the signed Worker exercise](docs/getting-started.md) before granting
+trust. Verify both the key fingerprint and the signed package. Use a test
+deployment with no personal files. The sample seeds `readme.txt` in memory.
+Its changes disappear when the Worker exits. Read, edit, reopen and compare a
+copy. Stop the process to see where durable storage is needed. Compare the
+[Local implementation](https://github.com/mirrorpulse/adapter-local) for
+conditional filesystem writes and recovery.
+
+For distribution, keep the package ID, root and configuration keys stable.
+Qualify one signed candidate on both architectures, announce the publisher
+fingerprint separately and try the upgrade on one deployment first.
+
 ## Work on the SDK itself
 
 The public NuGet package is
@@ -49,7 +73,7 @@ tools](https://github.com/mirrorpulse/adapter-sdk/releases/tag/sdk-v1.0.0).
 Use the [Worker protocol](spec/worker-v2.md) for wire field definitions or
 when implementing a Worker in another language.
 
-From this repository, use the .NET SDK selected in [`global.json`](global.json).
+Clone `git clone -b develop https://github.com/mirrorpulse/adapter-sdk.git C:\SDK`, open PowerShell in `C:\SDK` and use the .NET SDK selected in [`global.json`](global.json).
 
 ```powershell
 dotnet restore MirrorPulse.Adapter.sln --locked-mode
@@ -60,3 +84,6 @@ dotnet run --project tests/MirrorPulse.Adapter.ContractTests -c Release --no-bui
 The contract executable validates the SDK and launches the sample Worker.
 [SDK trusted publishing](docs/nuget-publishing.md) describes how SDK maintainers
 verify and publish the NuGet package and its companion assets.
+
+A successful Windows run ends with `Actual memory Worker process conformance passed.`
+Target develop with test results. See the [license](LICENSE), [support tracker](https://github.com/mirrorpulse/adapter-sdk/issues) and [private security channel](https://github.com/mirrorpulse/MirrorPulse/security/advisories/new).

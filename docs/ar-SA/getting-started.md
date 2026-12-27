@@ -1,5 +1,7 @@
 # كيفية إنشاء مهايئ
 
+[English](../getting-started.md) · [中文](../zh-CN/getting-started.md) · [Français](../fr-FR/getting-started.md) · [Español](../es-ES/getting-started.md) · [Русский](../ru-RU/getting-started.md) · [العربية](../ar-SA/getting-started.md)
+
 يربط المهايئ مصدر تخزين بتطبيق MirrorPulse. أنشئ حزمة المثال من القالب وتحقق منها، ثم استبدل التخزين في الذاكرة تدريجيًا. تعرّف كل حزمة جذرًا واحدًا ويمكن إنشاء عدة عمليات نشر مستقلة منها.
 
 ## المتطلبات
@@ -15,6 +17,31 @@ pwsh ./Build-Adapter.ps1 -Version 1.0.0-preview.1
 ```
 
 يضع البرنامج حزمة `.mpadapter` لكلتا المعماريتين x64 وARM64 في `artifacts/release` ويوقّعها بمفتاح تطوير مؤقت. احتفظ بالحزمة وملف التوقيع معًا، واستخدم بيئة اختبار مهيأة للوثوق بهذا الناشر التجريبي.
+
+## قراءة ملف تجريبي وكتابته
+
+استنسخ المستودع في مجلد فارغ بمسار قصير. عند ظهور MSB3030 لملف runtimeconfig.json أعد المحاولة بمسار قصير وإصدار SDK المحدد. ثبّت PowerShell 7 وGitHub CLI على Windows. استخدم gh auth login لتنزيل أداة الاختبار العامة. بعد أول بناء نفّذ الأوامر من جذر القالب مع وجود حزمة واحدة فقط.
+
+```powershell
+$packages = @(Get-ChildItem artifacts/release -Recurse -Filter '*.mpadapter')
+if ($packages.Count -ne 1) { throw 'Use a clean checkout with one package' }
+$package = $packages[0].FullName
+$key = [Security.Cryptography.RSA]::Create()
+try {
+    $key.ImportFromPem([IO.File]::ReadAllText("$package.public.pem"))
+    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($key.ExportSubjectPublicKeyInfo()))
+} finally { $key.Dispose() }
+Get-FileHash -LiteralPath $package -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+pwsh ./eng/verify-template-worker.ps1 -PackagePath $package
+```
+
+قارن البصمة الأولى ببصمة DER SubjectPublicKeyInfo من عملية البناء عبر قناة مستقلة موثوقة. تحدد الثانية الحزمة بأكملها. توقف عند أي اختلاف. يتغير المفتاح المؤقت عند كل بناء. الموقّع المتوقع هو MirrorPulse Dry Run. اختبر الحزمة الموقعة نفسها على المعماريتين.
+
+افتح readme.txt في نشر مؤقت. اقرأ أول ستة بايتات (Memory) وعدّل نسخة واحفظها ثم افتحها وقارن البايتات. غيّر اسم النسخة واحذفها. اختبر العزل بنشر ثانٍ. تختفي التغييرات عند الخروج فاحتفظ ببياناتك الحقيقية في مكان آخر.
+
+تتبّع الطلب من Program.cs إلى MemoryWorker.cs. ضع نقاط توقف في ListAsync وReadAsync ثم BeginUploadAsync وReceiveChunkAsync. الحد 2 MiB للملف و8 MiB للمصدر. تعالج MutateAsync النقل والحذف. اختبر مراجعة قديمة وإلغاء النقل. في التخزين الدائم احفظ التغيير ومعرف العملية وبصمة الطلب والمراجعة النهائية معًا. اقرأ الإيصال عند التكرار وارفض الطلب المتغيّر وأبلغ عن أي نتيجة غير مؤكدة.
+
+[MemoryWorker.cs](https://github.com/mirrorpulse/adapter-sdk/blob/develop/samples/MirrorPulse.Adapter.SampleWorker/MemoryWorker.cs) · [Local](https://github.com/mirrorpulse/adapter-local) · [Worker v2](https://github.com/mirrorpulse/adapter-sdk/blob/develop/spec/worker-v2.md)
 
 ## تحديد هوية الحزمة وحقول الاتصال
 
@@ -32,7 +59,7 @@ pwsh ./Build-Adapter.ps1 -Version 1.0.0-preview.1
 
 ## تثبيت نشر واحد وتشغيله
 
-1. أعد بناء الحزمة وثبّتها من إدارة المهايئات في MirrorPulse. يمكنك أيضًا استخدام أمر سطر الأوامر التالي في إصدار قياسي يثق بالناشر التجريبي.
+1. في الإعدادات اختر تثبيت المهايئ ثم الحزمة وملف ‎.public.pem الخاص بها. تحقق من المعرف والناشر والموقّع والغرض والبصمة قبل منح الثقة صراحة. أكّد التثبيت بشكل مستقل. ارفض الحزم غير الموقعة. استخدم الأمر التالي فقط لموقّع موثوق مسبقًا.
 
    ```powershell
    mp adapter install --package 'C:\path\to\your-adapter.mpadapter'
@@ -59,3 +86,19 @@ pwsh ./eng/verify.ps1
 ```
 
 تعلن الحزمة جذرًا واحدًا وتحتوي على عاملي `win-x64` و`win-arm64` والأصول المحلية والإشعارات المطلوبة. اختبر الحزمة الموقّعة نفسها على المعماريتين تحت سياسة الثقة الخاصة بالإصدار. سجل التزام المصدر وبصمة SHA-256 للحزمة والنتائج الفعلية. ثبّت مفاتيح الجذر والحقول ومعرّفات الخيارات المنشورة. أي تغيير في الحزمة يحتاج إلى إصدار جديد.
+
+استخدم هوية توقيع مستقرة واحمِ مدخلات PFX في بيئة CI محمية. انشر الحزمة والتوقيع والمفتاح العام والمجموع الاختباري. أعلن البصمة بشكل منفصل. ثبّت إصدارًا أعلى بالتوازي وانقل عملية نشر واحدة وافحص القراءة والكتابة قبل نقل البقية. عند الفشل أوقفها مؤقتًا وارجع إلى آخر إصدار موثوق ومتوافق. لا تستبدل الملفات المنشورة.
+
+`MIRRORPULSE_ADAPTER_SIGNING_PFX_BASE64` · `MIRRORPULSE_ADAPTER_SIGNING_PFX_PASSWORD` · `pwsh ./Build-Adapter.ps1 -Version 1.0.0 -ReleaseSignature`
+
+## SDK · Windows
+
+```powershell
+git clone -b develop https://github.com/mirrorpulse/adapter-sdk.git C:\SDK
+Set-Location C:\SDK
+dotnet restore MirrorPulse.Adapter.sln --locked-mode
+dotnet build MirrorPulse.Adapter.sln -c Release --no-restore
+dotnet run --project tests/MirrorPulse.Adapter.ContractTests -c Release --no-build
+```
+
+`Actual memory Worker process conformance passed.`

@@ -30,6 +30,31 @@ It builds the same package for both Windows architectures and uses a
 disposable test key. Only a Host configured to trust that signer can install it.
 The signed package and its companion signature should stay together.
 
+## Read and write a real test file
+
+Clone into a short empty directory. If publishing reports MSB3030 for runtimeconfig.json, retry from a short checkout with the pinned SDK. Use PowerShell 7 and GitHub CLI on Windows. Sign in with gh auth login for the public test runner. After the first build, run this in the template root with exactly one package.
+
+```powershell
+$packages = @(Get-ChildItem artifacts/release -Recurse -Filter '*.mpadapter')
+if ($packages.Count -ne 1) { throw 'Use a clean checkout with one package' }
+$package = $packages[0].FullName
+$key = [Security.Cryptography.RSA]::Create()
+try {
+    $key.ImportFromPem([IO.File]::ReadAllText("$package.public.pem"))
+    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($key.ExportSubjectPublicKeyInfo()))
+} finally { $key.Dispose() }
+Get-FileHash -LiteralPath $package -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+pwsh ./eng/verify-template-worker.ps1 -PackagePath $package
+```
+
+Compare the first digest with the build's DER SubjectPublicKeyInfo fingerprint through a separate trusted channel. The second identifies the entire package. Stop on any mismatch. A disposable key changes on each build. The expected signer for this exercise is MirrorPulse Dry Run. Repeat the Worker test on both architectures with the same signed bytes.
+
+Open readme.txt in a disposable deployment. Read the first six bytes (Memory), edit a copy, save it, reopen it and compare the bytes. Try renaming and deleting that copy. Use a second deployment to check isolation. The sample forgets changes on exit. Keep real data elsewhere.
+
+Follow the request from Program.cs into MemoryWorker.cs. Break in ListAsync and ReadAsync, then BeginUploadAsync and ReceiveChunkAsync. Limit files to 2 MiB and the source to 8 MiB. MutateAsync handles moves and deletes. Test a stale revision and cancel a transfer. For persistent storage commit the operation ID, request fingerprint and resulting revision with the change. Read the receipt on retry. Reject a changed request and report uncertainty when evidence is missing.
+
+[MemoryWorker.cs](https://github.com/mirrorpulse/adapter-sdk/blob/develop/samples/MirrorPulse.Adapter.SampleWorker/MemoryWorker.cs) · [Local](https://github.com/mirrorpulse/adapter-local) · [Worker v2](https://github.com/mirrorpulse/adapter-sdk/blob/develop/spec/worker-v2.md)
+
 ## 2. Give the package its own identity and settings
 
 | File in the template | What to change |
@@ -58,7 +83,7 @@ happens after the connection or Worker stops. Follow
 
 ## 4. Try a signed package in MirrorPulse
 
-1. Build the package again and install it using **Adapter management**, or run
+1. Choose Settings → Install Adapter. Select the package and its .public.pem file. Verify the ID, publisher, signer, purpose and fingerprint before explicitly granting trust. Confirm installation separately. Reject unsigned builds. Use the CLI below only for an already trusted signer. Run
    `mp adapter install --package 'C:\path\to\your-adapter.mpadapter'` from a
    standard edition that trusts your test signer. Use your edition's CLI alias
    when building a custom edition.
@@ -84,3 +109,7 @@ dotnet restore MirrorPulse.Adapter.sln --locked-mode
 dotnet build MirrorPulse.Adapter.sln -c Release --no-restore
 dotnet run --project tests/MirrorPulse.Adapter.ContractTests -c Release --no-build
 ```
+
+Use a stable signing identity for distribution. Keep the PFX inputs in protected CI. Publish the package, signature, public key and checksum. Announce the fingerprint separately. Install a higher version side by side, switch one deployment and verify reads and writes before migrating the rest. On failure pause it and return to the last compatible trusted version. Never replace published bytes.
+
+`MIRRORPULSE_ADAPTER_SIGNING_PFX_BASE64` · `MIRRORPULSE_ADAPTER_SIGNING_PFX_PASSWORD` · `pwsh ./Build-Adapter.ps1 -Version 1.0.0 -ReleaseSignature`
