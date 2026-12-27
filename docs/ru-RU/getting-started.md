@@ -1,5 +1,7 @@
 # Как собрать адаптер
 
+[English](../getting-started.md) · [中文](../zh-CN/getting-started.md) · [Français](../fr-FR/getting-started.md) · [Español](../es-ES/getting-started.md) · [Русский](../ru-RU/getting-started.md) · [العربية](../ar-SA/getting-started.md)
+
 Адаптер подключает источник данных к MirrorPulse. Сначала соберите и проверьте пакет из шаблона, затем поэтапно замените хранилище в памяти. Каждый пакет объявляет один корень и может использоваться в нескольких независимых развёртываниях.
 
 ## Подготовка
@@ -15,6 +17,31 @@ pwsh ./Build-Adapter.ps1 -Version 1.0.0-preview.1
 ```
 
 Скрипт создаёт пакет `.mpadapter` для x64 и ARM64 в `artifacts/release` и подписывает его временным ключом разработки. Храните пакет и файл подписи вместе. Используйте тестовую среду, в которой уже доверяют этому тестовому издателю.
+
+## Чтение и запись тестового файла
+
+Клонируйте проект в пустую папку с коротким путём. При ошибке MSB3030 для runtimeconfig.json повторите сборку по короткому пути с указанной версией SDK. Установите PowerShell 7 и GitHub CLI в Windows. Для получения средства проверки выполните gh auth login. После первой сборки выполните команды в корне шаблона с одним пакетом.
+
+```powershell
+$packages = @(Get-ChildItem artifacts/release -Recurse -Filter '*.mpadapter')
+if ($packages.Count -ne 1) { throw 'Use a clean checkout with one package' }
+$package = $packages[0].FullName
+$key = [Security.Cryptography.RSA]::Create()
+try {
+    $key.ImportFromPem([IO.File]::ReadAllText("$package.public.pem"))
+    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($key.ExportSubjectPublicKeyInfo()))
+} finally { $key.Dispose() }
+Get-FileHash -LiteralPath $package -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+pwsh ./eng/verify-template-worker.ps1 -PackagePath $package
+```
+
+Сверьте первый хеш с отпечатком DER SubjectPublicKeyInfo сборки по независимому доверенному каналу. Второй хеш относится ко всему пакету. При несовпадении остановитесь. Временный ключ меняется при каждой сборке. Ожидаемая подпись — MirrorPulse Dry Run. Проверьте один и тот же подписанный пакет на обеих архитектурах.
+
+Откройте readme.txt во временном подключении. Прочитайте первые шесть байтов (Memory), измените копию, сохраните, снова откройте и сравните байты. Переименуйте и удалите копию. Проверьте изоляцию вторым подключением. При выходе изменения исчезнут. Храните настоящие данные отдельно.
+
+Проследите запрос от Program.cs до MemoryWorker.cs. Поставьте точки останова в ListAsync и ReadAsync, затем в BeginUploadAsync и ReceiveChunkAsync. Ограничения составляют 2 MiB на файл и 8 MiB на источник. MutateAsync обрабатывает перемещения и удаления. Проверьте устаревшую версию и отмену. В постоянном хранилище фиксируйте изменение, ID операции, отпечаток запроса и итоговую версию вместе. При повторе читайте квитанцию. Отклоняйте изменённый запрос и сообщайте о неопределённом результате.
+
+[MemoryWorker.cs](https://github.com/mirrorpulse/adapter-sdk/blob/develop/samples/MirrorPulse.Adapter.SampleWorker/MemoryWorker.cs) · [Local](https://github.com/mirrorpulse/adapter-local) · [Worker v2](https://github.com/mirrorpulse/adapter-sdk/blob/develop/spec/worker-v2.md)
 
 ## Настройка идентификатора пакета и полей подключения
 
@@ -32,7 +59,7 @@ pwsh ./Build-Adapter.ps1 -Version 1.0.0-preview.1
 
 ## Установка и запуск одного развёртывания
 
-1. Пересоберите пакет и установите его через управление адаптерами MirrorPulse. Если стандартная редакция доверяет тестовому издателю, можно выполнить следующую команду.
+1. В настройках выберите установку адаптера, укажите пакет и файл .public.pem. Проверьте идентификатор, издателя, подписанта, назначение и отпечаток. Явно разрешите доверие и отдельно подтвердите установку. Отклоняйте пакеты без подписи. Следующая команда подходит только для доверенного подписанта.
 
    ```powershell
    mp adapter install --package 'C:\path\to\your-adapter.mpadapter'
@@ -59,3 +86,19 @@ pwsh ./eng/verify.ps1
 ```
 
 В выпуске указывается одна корневая папка и включаются Worker для `win-x64` и `win-arm64`, локальные ресурсы и обязательные уведомления. Проверьте один подписанный пакет на обеих архитектурах с подписью и политикой доверия выпуска. Зафиксируйте коммит, SHA-256 пакета и результаты. Сохраняйте опубликованные ключи корня и полей и идентификаторы вариантов. Для изменённого пакета создавайте новую версию.
+
+Используйте постоянную подпись и храните параметры PFX в защищённой CI. Опубликуйте пакет, подпись, открытый ключ и контрольную сумму. Сообщите отпечаток отдельно. Установите новую версию параллельно, переключите одно подключение и проверьте чтение и запись до переноса остальных. При сбое приостановите работу и вернитесь к последней совместимой доверенной версии. Не заменяйте опубликованные файлы.
+
+`MIRRORPULSE_ADAPTER_SIGNING_PFX_BASE64` · `MIRRORPULSE_ADAPTER_SIGNING_PFX_PASSWORD` · `pwsh ./Build-Adapter.ps1 -Version 1.0.0 -ReleaseSignature`
+
+## SDK · Windows
+
+```powershell
+git clone -b develop https://github.com/mirrorpulse/adapter-sdk.git C:\SDK
+Set-Location C:\SDK
+dotnet restore MirrorPulse.Adapter.sln --locked-mode
+dotnet build MirrorPulse.Adapter.sln -c Release --no-restore
+dotnet run --project tests/MirrorPulse.Adapter.ContractTests -c Release --no-build
+```
+
+`Actual memory Worker process conformance passed.`
